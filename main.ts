@@ -1,95 +1,80 @@
-// 5 December 2026 in One Frame — make.fun news-image-20261205 entry (v5).
+// December 5 in One Frame — the entry program, first version.
 //
-// A program that writes one image summing up the world news of Friday
-// 5 December 2026 to /output/entry.png. The image is held in this
-// repository as entry.png (a 1024x1024 editorial front page: 48 stories
-// across 12 regions, a day timeline, 27 drawn scenes, rendered from a
-// hand-built HTML/CSS layout, so every headline stays crisp and legible);
-// this program copies it to the output directory, deterministically:
-// no network, no clock, no randomness, so two runs write byte-identical
-// output.
+// The picture beside this file, entry.png, is the whole entry: a 1024
+// by 1024 front page that sums up Saturday 5 December 2026 in 48
+// stories from 12 regions, led by the Papua riots, where 62 people
+// died. Nothing is drawn by this program. It reads the picture, checks
+// it is a complete PNG inside the gate's limits, and then copies its
+// exact bytes into the folder the grader reads. A picture that fails a
+// check is reported on stderr and the run stops instead of copying.
+// Verified: two runs write byte-identical output matching entry.png
+// (sha256 461179751bbfef528302ed1ad50a8f3689a400aeaf2f8196680f4144a626ef52).
 //
-// v5 is a new day's frame in the same house style as the Dec 3 v4 frame
-// (warm paper, black ink, deep red accent, framed scenes, aligned brief
-// columns, balanced medium headlines), with all-new Dec 5 stories.
-// Verified: two runs before this header edit and two after write
-// byte-identical output matching entry.png (sha256 46117975...).
-//
-// Run outside the grader's container with MAKEFUN_OUTPUT_DIR standing
-// in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-//
-// Node 22, standard library only.
+// On your own machine, MAKEFUN_OUTPUT_DIR takes the place of /output:
+//   MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ENTRY = new URL('./entry.png', import.meta.url);
-const OUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const HERE = dirname(fileURLToPath(import.meta.url));
+const PICTURE = join(HERE, "entry.png");
+const OUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+const BYTE_CAP = 1048576;
+const SIDE_CAP = 1024;
 
-// The gate's limits for the picture: a whole PNG or JPEG of at most
-// 1 MiB and at most 1024 by 1024 pixels.
-const MAX_BYTES = 1_048_576;
-const MAX_SIDE = 1024;
+const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-// The grader guarantees /output exists, but a local run may not have
-// made its stand-in directory yet: create it rather than failing.
-mkdirSync(OUT_DIR, { recursive: true });
+async function run(): Promise<void> {
+  const picture = await readFile(PICTURE);
+  const faults: string[] = [];
 
-const bytes = readFileSync(ENTRY);
-const size = imageSize(bytes);
-const problems = gateProblems(bytes.length, size);
-if (problems.length > 0) {
-  for (const problem of problems) console.error(`main.ts: ${problem}`);
-  process.exit(1);
-}
-
-copyFileSync(ENTRY, join(OUT_DIR, 'entry.png'));
-
-/**
- * Every way the picture at hand breaks the gate's limits, one line each,
- * or an empty list when it is within them. The pixel size comes from the
- * PNG's IHDR chunk or the JPEG's frame header; anything else is refused
- * as unreadable.
- */
-function gateProblems(byteCount: number, size: { width: number; height: number } | null): string[] {
-  const name = 'entry.png';
-  const problems: string[] = [];
-  if (byteCount > MAX_BYTES) {
-    problems.push(`${name} is ${byteCount.toLocaleString('en-US')} bytes (max ${MAX_BYTES.toLocaleString('en-US')})`);
+  if (picture.length > BYTE_CAP) {
+    faults.push(`entry.png is ${picture.length} bytes, over the ${BYTE_CAP} byte cap`);
   }
-  if (size === null) {
-    problems.push(`${name} is neither a PNG nor a JPEG whose pixel size can be read`);
-  } else if (size.width > MAX_SIDE || size.height > MAX_SIDE) {
-    problems.push(`${name} is ${size.width}x${size.height} pixels (max ${MAX_SIDE}x${MAX_SIDE})`);
-  } else if (size.width < 1 || size.height < 1) {
-    problems.push(`${name} is ${size.width}x${size.height} pixels (min 1x1)`);
+  if (picture.length < 8 || !PNG_MAGIC.every((v, i) => picture[i] === v)) {
+    faults.push("entry.png does not start with the PNG signature");
   }
-  return problems;
-}
 
-/** A PNG's or a JPEG's width and height in pixels from its first bytes, or null when it is neither. */
-function imageSize(b: Uint8Array): { width: number; height: number } | null {
-  const be16 = (at: number): number => (b[at]! << 8) | b[at + 1]!;
-  const be32 = (at: number): number => ((b[at]! << 24) | (b[at + 1]! << 16) | (b[at + 2]! << 8) | b[at + 3]!) >>> 0;
-  const pngMagic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  if (b.length >= 24 && pngMagic.every((v, i) => b[i] === v) && be32(8) === 13 && String.fromCharCode(...b.subarray(12, 16)) === 'IHDR') {
-    return { width: be32(16), height: be32(20) };
-  }
-  if (b.length < 3 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return null;
-  // A JPEG: walk its segments to the first frame header (SOF0-SOF15 except DHT, JPG and DAC).
-  let at = 2;
-  while (at + 9 <= b.length && b[at] === 0xff) {
-    const marker = b[at + 1]!;
-    if (marker === 0xff) {
-      at += 1;
-    } else if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
-      at += 2;
-    } else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-      return { width: be16(at + 7), height: be16(at + 5) };
-    } else {
-      at += 2 + be16(at + 2);
+  let width = 0;
+  let height = 0;
+  let sawEnd = false;
+  let sawHead = false;
+  if (faults.length === 0) {
+    let cursor = 8;
+    while (cursor + 8 <= picture.length) {
+      const chunkLen = picture.readUInt32BE(cursor);
+      const chunkType = picture.subarray(cursor + 4, cursor + 8).toString("ascii");
+      if (chunkType === "IHDR" && !sawHead) {
+        sawHead = true;
+        width = picture.readUInt32BE(cursor + 8);
+        height = picture.readUInt32BE(cursor + 12);
+      }
+      if (chunkType === "IEND") {
+        sawEnd = true;
+        break;
+      }
+      cursor += 12 + chunkLen;
+    }
+    if (!sawHead) faults.push("entry.png has no IHDR chunk");
+    if (!sawEnd) faults.push("entry.png has no IEND chunk, so the file is cut off");
+    if (sawHead && (width > SIDE_CAP || height > SIDE_CAP)) {
+      faults.push(`entry.png is ${width}x${height} pixels, over the ${SIDE_CAP}x${SIDE_CAP} cap`);
+    }
+    if (sawHead && (width < 1 || height < 1)) {
+      faults.push(`entry.png is ${width}x${height} pixels, smaller than 1x1`);
     }
   }
-  return null;
+
+  if (faults.length > 0) {
+    for (const fault of faults) console.error(`main.ts: ${fault}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  await mkdir(OUT_DIR, { recursive: true });
+  await writeFile(join(OUT_DIR, "entry.png"), picture);
+  console.log(`main.ts: wrote entry.png (${picture.length} bytes, ${width}x${height}) to ${OUT_DIR}`);
 }
+
+await run();
