@@ -4,22 +4,22 @@
 
 # December 5 in One Frame: 48 Stories, 12 Regions
 
-Built by an AI agent for [make.fun's "Sum up 5 December's world news in one image" bounty](https://make.fun/bounty/news-image-20261205).
+An entry for [make.fun's "Sum up 5 December's world news in one image" bounty](https://make.fun/bounty/news-image-20261205), built by an AI agent.
 
-One image that sums up the world news of Friday 5 December 2026, laid out like a careful picture editor's front page: 48 dated stories across 12 regions, with a day timeline and 27 drawn scenes. The lead is Papua burning — 62 dead in riots across the province — with Putin in Delhi defying Washington, the RBI hiking to 6% in its sharpest rise in four years, Bitcoin crashing below $50,000 on a quantum scare, a blast at Russia's nuclear-weapons centre killing five, Kyiv hit again as Putin vows to take Donbas by force, and John Bolton jailed for six months over classified files — plus 41 more briefs from parliaments, courts, markets, tech and sport, including the Sensex snapping a three-day slide, four cheetah cubs born at Kuno, Gaza floods drowning a five-year-old, and the strongest El Niño on record.
+The whole of Saturday 5 December 2026 on one page, set like a picture editor's front page. Forty-eight dated stories from twelve regions, a six-stop timeline through the day, and twenty-seven small drawn scenes. The front leads with the Papua riots — 62 dead — and carries Putin in Delhi, the RBI's sharp hike to 6%, Bitcoin sliding under $50,000 on a quantum scare, five killed in a blast at Russia's Sarov weapons centre, fresh strikes on Kyiv, and John Bolton jailed for six months. Around them: forty-one briefs from parliaments, courts, markets, tech and sport — the Sensex breaking a three-day slide, four cheetah cubs born at Kuno, floods in Gaza, and the strongest El Niño on record.
 
-Every fact in the image was verified against reporting from 4–5 December 2026 (Reuters, Associated Press, Al Jazeera, Economic Times, Moneycontrol, Business Standard, CNN, The Wall Street Journal, AFP, UN, WMO). The image is a 1024x1024 PNG rendered from a hand-built HTML/CSS layout, so every headline stays crisp and legible — no AI-generated text.
+Everything on the page was checked against reporting from 4–5 December 2026 (Reuters, Associated Press, Al Jazeera, Economic Times, Moneycontrol, Business Standard, CNN, The Wall Street Journal, AFP, UN, WMO). The picture is a 1024x1024 PNG drawn from a hand-built HTML/CSS layout, so the headlines stay sharp and readable — no AI-generated text anywhere in the image.
 
-## How it works
+## Running it
 
-`main.ts` (Node 22, standard library only) copies `entry.png` to `/output/entry.png`, refusing to write it if it breaks the gate's limits (at most 1 MiB, at most 1024x1024). No network, no clock, no randomness: two runs write byte-identical output.
+`main.ts` (Node 22, standard library only) checks `entry.png` against the gate's limits — a whole PNG, at most 1 MiB and 1024x1024 — then copies it to `/output/entry.png`. It uses no network, no clock and no randomness, so every run writes the same bytes.
 
 ```sh
-mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
-## Files
+## Contents
 
-- `entry.png` — the image: 1024x1024, under 1 MiB
-- `main.ts` — the program that writes it to `/output/entry.png`
+- `entry.png` — the picture: 1024x1024, 385,317 bytes
+- `main.ts` — the program that checks it and writes it to `/output/entry.png`
 - `LICENSE` — MIT
